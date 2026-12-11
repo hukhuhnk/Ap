@@ -40,16 +40,21 @@
 
     const controls = new OrbitControls(camera, renderer.domElement);
 
-    // 3-point lighting setup (top, front-right, and back-left)
     scene.add(new THREE.AmbientLight(0xffffff, 1.5));
-    
     const frontLight = new THREE.DirectionalLight(0xffffff, 2.0);
     frontLight.position.set(5, 10, 7.5);
     scene.add(frontLight);
-
     const backLight = new THREE.DirectionalLight(0xffffff, 1.2);
     backLight.position.set(-5, -5, -7.5);
     scene.add(backLight);
+
+    // Manually load your texture file
+    const texLoader = new THREE.TextureLoader();
+    const customTex = texLoader.load('texture', (tex) => {
+      tex.magFilter = THREE.NearestFilter;
+      tex.minFilter = THREE.NearestFilter;
+      tex.colorSpace = THREE.SRGBColorSpace;
+    });
 
     const mtlLoader = new MTLLoader();
     mtlLoader.load('materials.mtl', (materials) => {
@@ -57,22 +62,18 @@
       const objLoader = new OBJLoader();
       objLoader.setMaterials(materials);
       objLoader.load('model.obj', (object) => {
-        // Fix Blockbench dark/black material colors and pixel textures
         object.traverse((child) => {
-          if (child.isMesh && child.material) {
-            const mats = Array.isArray(child.material) ? child.material : [child.material];
-            mats.forEach((m) => {
-              m.side = THREE.DoubleSide;
-              if (m.map) {
-                m.map.magFilter = THREE.NearestFilter; // Keeps pixel-art textures crisp
-                m.map.colorSpace = THREE.SRGBColorSpace;
-                m.color.setHex(0xffffff); // Prevents dark tint over textures
-              }
+          if (child.isMesh) {
+            child.geometry.computeVertexNormals(); // Fixes missing Blockbench lighting normals
+            child.material = new THREE.MeshStandardMaterial({
+              map: customTex,
+              color: 0xffffff,
+              side: THREE.DoubleSide,
+              roughness: 0.8
             });
           }
         });
 
-        // Auto-center and scale
         const box = new THREE.Box3().setFromObject(object);
         const center = box.getCenter(new THREE.Vector3());
         const size = box.getSize(new THREE.Vector3());
