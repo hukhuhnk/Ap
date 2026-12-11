@@ -27,7 +27,7 @@
     import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x222222);
+    scene.background = new THREE.Color(0x2a2a2a);
     scene.add(new THREE.GridHelper(10, 10));
 
     const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.01, 10000);
@@ -35,13 +35,21 @@
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
     document.body.appendChild(renderer.domElement);
 
     const controls = new OrbitControls(camera, renderer.domElement);
-    scene.add(new THREE.AmbientLight(0xffffff, 1.2));
-    const dirLight = new THREE.DirectionalLight(0xffffff, 1.5);
-    dirLight.position.set(5, 10, 7.5);
-    scene.add(dirLight);
+
+    // 3-point lighting setup (top, front-right, and back-left)
+    scene.add(new THREE.AmbientLight(0xffffff, 1.5));
+    
+    const frontLight = new THREE.DirectionalLight(0xffffff, 2.0);
+    frontLight.position.set(5, 10, 7.5);
+    scene.add(frontLight);
+
+    const backLight = new THREE.DirectionalLight(0xffffff, 1.2);
+    backLight.position.set(-5, -5, -7.5);
+    scene.add(backLight);
 
     const mtlLoader = new MTLLoader();
     mtlLoader.load('materials.mtl', (materials) => {
@@ -49,7 +57,22 @@
       const objLoader = new OBJLoader();
       objLoader.setMaterials(materials);
       objLoader.load('model.obj', (object) => {
-        // Auto-center and scale model to fit screen
+        // Fix Blockbench dark/black material colors and pixel textures
+        object.traverse((child) => {
+          if (child.isMesh && child.material) {
+            const mats = Array.isArray(child.material) ? child.material : [child.material];
+            mats.forEach((m) => {
+              m.side = THREE.DoubleSide;
+              if (m.map) {
+                m.map.magFilter = THREE.NearestFilter; // Keeps pixel-art textures crisp
+                m.map.colorSpace = THREE.SRGBColorSpace;
+                m.color.setHex(0xffffff); // Prevents dark tint over textures
+              }
+            });
+          }
+        });
+
+        // Auto-center and scale
         const box = new THREE.Box3().setFromObject(object);
         const center = box.getCenter(new THREE.Vector3());
         const size = box.getSize(new THREE.Vector3());
